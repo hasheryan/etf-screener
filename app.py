@@ -2,7 +2,7 @@
 """ETF 深度回撤与缩量下跌筛选器 —— Streamlit Community Cloud 版（盘前/盘后）。
 
 界面只有两个可调筛选框 + 一个「更新数据」按钮；排序/搜索为显式控件；
-结果用自定义 HTML/CSS 表格渲染胶囊标签，不依赖 st.dataframe 原生列头排序。
+结果用自定义 HTML/CSS 独立卡片渲染 2.5D 胶囊标签，不依赖 st.dataframe 原生列头排序。
 数据全部驻留内存（st.cache_resource / st.cache_data），不写本地文件。
 """
 from __future__ import annotations
@@ -48,7 +48,8 @@ label,[data-testid="stWidgetLabel"] p{color:var(--muted)!important;font-size:12p
 
 /* ---- 顶部 ---- */
 .brand{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:8px 0 16px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap;}
+  padding:8px 0 16px;border-bottom:1px solid var(--line);margin-bottom:16px;
+  flex-wrap:wrap;color:var(--txt);}
 .brand-left{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
 .mark{color:var(--gold);font-size:19px;letter-spacing:.24em;font-weight:700;}
 .title{font-size:20px;font-weight:650;letter-spacing:-.01em;}
@@ -75,68 +76,82 @@ label,[data-testid="stWidgetLabel"] p{color:var(--muted)!important;font-size:12p
 .count{font-size:12px;color:var(--muted);margin:10px 0;}
 .count b{color:var(--gold);font-size:15px;font-variant-numeric:tabular-nums;}
 
-/* ---- 胶囊标签 ---- */
-.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;
-  font-weight:600;line-height:1.45;white-space:nowrap;letter-spacing:.01em;}
-.badge.green{background:rgba(16,185,129,0.14);color:#34d399;
+/* ---- 更新完成 / 失败提示条（紧凑深底，不用 Streamlit 默认 alert） ---- */
+div[data-testid="stMarkdownContainer"]:has(.notice){margin-bottom:0!important;}
+div[data-testid="stMarkdownContainer"] p{margin:0;}
+.notice{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:11px;
+  font-size:13px;line-height:1.3;letter-spacing:.01em;margin:0 0 12px;
+  border:1px solid transparent;}
+.notice .ico{font-size:12px;line-height:1;flex:0 0 auto;}
+.notice.ok{background:rgba(16,185,129,0.12);color:#d1fae5;
   border:1px solid rgba(52,211,153,0.35);}
-.badge.red{background:rgba(239,68,68,0.14);color:#f87171;
-  border:1px solid rgba(248,113,113,0.35);}
-.badge.gray{background:rgba(148,163,184,0.15);color:#94a3b8;
-  border:1px solid rgba(148,163,184,0.3);}
-.bd-dot{font-size:9px;margin-right:5px;vertical-align:1px;color:#34d399;}
+.notice.err{background:rgba(239,68,68,0.12);color:#e5e7eb;
+  border:1px solid rgba(248,113,113,0.45);}
+.notice.err .ico{color:#fca5a5;}
+
+/* ---- 2.5D 立体胶囊标签（纯 CSS：渐变 + 多层阴影 + 内高光） ---- */
+.badge{display:inline-block;border-radius:999px;padding:4px 12px;font-size:12px;
+  font-weight:700;line-height:1.35;white-space:nowrap;letter-spacing:.01em;
+  text-shadow:0 1px 0 rgba(0,0,0,.28);}
+.badge.green{
+  background:linear-gradient(180deg,rgba(52,211,153,0.28),rgba(16,185,129,0.10));
+  color:#6ee7b7;border:1px solid rgba(52,211,153,0.55);
+  box-shadow:0 2px 0 rgba(6,78,59,0.9),0 4px 10px rgba(16,185,129,0.25),
+             inset 0 1px 0 rgba(255,255,255,0.35);}
+.badge.red{
+  background:linear-gradient(180deg,rgba(248,113,113,0.30),rgba(239,68,68,0.10));
+  color:#fca5a5;border:1px solid rgba(248,113,113,0.55);
+  box-shadow:0 2px 0 rgba(127,29,29,0.9),0 4px 10px rgba(239,68,68,0.25),
+             inset 0 1px 0 rgba(255,255,255,0.35);}
+.badge.gray{
+  background:linear-gradient(180deg,rgba(148,163,184,0.22),rgba(100,116,139,0.10));
+  color:#cbd5e1;border:1px solid rgba(148,163,184,0.40);
+  box-shadow:0 2px 0 rgba(51,65,85,0.9),inset 0 1px 0 rgba(255,255,255,0.18);}
+.bd-dot{font-size:9px;margin-right:5px;vertical-align:1px;color:#6ee7b7;}
 
 /* ---- 绿标数：圆点组 + 分数 ---- */
 .gscore{display:inline-flex;align-items:center;gap:8px;}
 .gdots{display:inline-flex;gap:3px;}
 .gdots i{display:block;width:6px;height:6px;border-radius:50%;background:rgba(148,163,184,.22);}
 .gdots i.on{background:#34d399;box-shadow:0 0 7px rgba(52,211,153,.55);}
-.gscore b{font-size:12px;color:#34d399;font-weight:600;font-variant-numeric:tabular-nums;}
+.gscore b{font-size:13px;color:#6ee7b7;font-weight:700;font-variant-numeric:tabular-nums;}
 
-/* ---- 自定义 HTML 表格 ---- */
-.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;
-  border:1px solid var(--line);border-radius:14px;background:var(--panel);}
-.etf-table{border-collapse:collapse;width:100%;min-width:1200px;
-  font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.etf-table thead th{background:var(--panel2)!important;color:var(--muted)!important;
-  font-weight:600;font-size:11px;letter-spacing:.04em;padding:12px 14px!important;
-  border-bottom:1px solid var(--line)!important;text-align:center!important;}
-.etf-table thead th.num{text-align:right!important;}
-.etf-table thead th.tagcell{text-align:left!important;}
-.etf-table tbody td{padding:10px 14px!important;border-bottom:1px solid var(--line)!important;
-  color:var(--txt)!important;text-align:center!important;vertical-align:middle;}
-.etf-table tbody tr:last-child td{border-bottom:none!important;}
-.etf-table tbody tr{transition:background .16s ease;}
-.etf-table tbody tr:hover{background:rgba(120,169,255,.06);}
-.etf-table td.code{text-align:left!important;
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  letter-spacing:.06em;color:#cfd6e4;}
-.etf-table td.name{text-align:left!important;font-weight:500;}
-.etf-table td.num{text-align:right!important;font-variant-numeric:tabular-nums;}
-.etf-table td.tagcell{text-align:left!important;}
-.etf-table td.date{text-align:right!important;color:var(--muted);}
+/* ---- 结果卡片（无表格网格线） ---- */
+.cards{display:flex;flex-direction:column;gap:12px;}
+.etf-card{background:linear-gradient(180deg,#111827,#0f172a);
+  border:1px solid rgba(148,163,184,0.18);border-radius:14px;padding:14px 16px;
+  transition:background .18s ease,border-color .18s ease;}
+.etf-card:hover{background:linear-gradient(180deg,#172033,#101827);
+  border-color:rgba(148,163,184,0.34);}
+.card-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  flex-wrap:wrap;padding-bottom:10px;margin-bottom:11px;
+  border-bottom:1px solid rgba(148,163,184,0.12);}
+.card-id{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0;}
+.card-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:13px;font-weight:700;letter-spacing:.06em;color:#e2e8f0;}
+.card-name{font-size:14px;font-weight:600;color:var(--txt);overflow-wrap:anywhere;}
+.card-date{font-size:11px;color:var(--muted);white-space:nowrap;
+  font-variant-numeric:tabular-nums;}
+.card-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;margin-bottom:12px;}
+.metric{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.metric .k{font-size:10.5px;color:var(--muted);letter-spacing:.03em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.metric .v{font-size:15px;font-weight:650;color:var(--txt);line-height:1.25;
+  font-variant-numeric:tabular-nums;}
+.card-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .na{color:#5b6476;}
 .empty{background:var(--panel);border:1px solid var(--line);border-radius:14px;
   padding:26px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8;}
 
-/* ---- 手机端：横向滚动 + 小屏自动切换卡片列表 ---- */
+/* ---- 手机端：卡片内信息堆叠，不横向溢出 ---- */
 @media (max-width:720px){
   .title{font-size:17px;} .mark{font-size:16px;}
   .main .block-container{padding:12px 10px 48px;}
   .hint{font-size:12px;padding:11px 13px;}
-  .etf-table{min-width:0;width:100%;white-space:normal;}
-  .etf-table thead{display:none;}
-  .etf-table,.etf-table tbody,.etf-table tr,.etf-table td{
-    display:block;width:100%;box-sizing:border-box;}
-  .etf-table tbody tr{border:1px solid var(--line);border-radius:12px;
-    margin:10px;padding:8px 14px;background:var(--panel2);}
-  .etf-table tbody tr:hover{background:rgba(120,169,255,.09);}
-  .etf-table tbody td{border:none!important;padding:6px 0!important;
-    display:flex;align-items:center;justify-content:space-between;gap:14px;
-    text-align:right!important;min-height:26px;}
-  .etf-table tbody td::before{content:attr(data-label);color:var(--muted);
-    font-size:11px;font-weight:500;text-align:left;flex:0 0 auto;}
-  .etf-table td.code,.etf-table td.name,.etf-table td.tagcell{text-align:right!important;}
+  .etf-card{padding:13px 14px;}
+  .card-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .card-tags{gap:7px;}
 }
 </style>
 """
@@ -199,7 +214,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.markdown(
-    f'<div class="note">{SHARE_NOTE}；每行「数据日期」为该 ETF 实际数据日期，'
+    f'<div class="note">{SHARE_NOTE}；每张卡片的「数据日期」为该 ETF 实际数据日期，'
     f'不用缓存旧数据冒充最新交易日。</div>',
     unsafe_allow_html=True,
 )
@@ -253,17 +268,19 @@ notice = st.session_state.get("update_notice")
 if notice:
     st.session_state["update_notice"] = None
     if notice.startswith("更新失败"):
-        st.error(notice)
+        st.markdown(f'<div class="notice err"><span class="ico">●</span>'
+                    f'{html.escape(notice)}</div>', unsafe_allow_html=True)
     else:
-        st.success(notice)
+        st.markdown(f'<div class="notice ok"><span class="ico">●</span>'
+                    f'{html.escape(notice)}</div>', unsafe_allow_html=True)
     cache_time = memstore.get_meta("cache_update_time", "")
     market_date = memstore.get_meta("market_date", "")
 
 # ---------------------------------------------------------------------------
-# 胶囊标签 / 自定义 HTML 表格
+# 2.5D 胶囊标签 / 自定义 HTML 结果卡片
 # ---------------------------------------------------------------------------
 def render_tag(value) -> str:
-    """暗黑极简金融科技风胶囊标签：绿=偏好(带●)、红=不偏好、灰=数据不足。"""
+    """2.5D 立体胶囊标签：绿=偏好(带●)、红=不偏好、灰=数据不足。"""
     if isinstance(value, (tuple, list)) and len(value) == 2:
         text, tone = str(value[0]), str(value[1])
     else:
@@ -301,37 +318,29 @@ def esc(value) -> str:
     return html.escape("" if value is None or pd.isna(value) else str(value))
 
 
-def build_table(df: pd.DataFrame) -> str:
-    """先排序，再输出自定义 HTML 表格；无 st.dataframe 原生列头排序，无整格色块。"""
-    head = []
-    for c in TABLE_COLS:
-        cls = "num" if c in ("不复权现价", "距历史最高点回撤%", "连续缩量下跌天数",
-                             "绿标数", "数据日期") else \
-              "tagcell" if c in LABEL_COLS else ""
-        head.append(f'<th class="{cls}">{html.escape(c)}</th>')
-
-    body = []
+def build_cards(df: pd.DataFrame) -> str:
+    """排序后逐只 ETF 渲染独立深色卡片；无表格网格线，无 st.dataframe 原生列头排序。"""
+    metric_defs = [
+        ("不复权现价", lambda r: fmt2(r["不复权现价"])),
+        ("距历史最高点回撤%", lambda r: fmt2(r["距历史最高点回撤%"])),
+        ("连续缩量下跌天数", lambda r: fmt_int(r["连续缩量下跌天数"])),
+        ("绿标数", lambda r: render_green_score(r["绿标数"])),
+    ]
+    cards = []
     for _, r in df.iterrows():
-        tds = []
-        for c in TABLE_COLS:
-            if c == "代码":
-                tds.append(f'<td class="code" data-label="{c}">{esc(r[c])}</td>')
-            elif c == "名称":
-                tds.append(f'<td class="name" data-label="{c}">{esc(r[c])}</td>')
-            elif c == "不复权现价" or c == "距历史最高点回撤%":
-                tds.append(f'<td class="num" data-label="{c}">{fmt2(r[c])}</td>')
-            elif c == "连续缩量下跌天数":
-                tds.append(f'<td class="num" data-label="{c}">{fmt_int(r[c])}</td>')
-            elif c == "绿标数":
-                tds.append(f'<td class="num" data-label="{c}">{render_green_score(r[c])}</td>')
-            elif c in LABEL_COLS:
-                tds.append(f'<td class="tagcell" data-label="{c}">{render_tag(r[c])}</td>')
-            elif c == "数据日期":
-                tds.append(f'<td class="date" data-label="{c}">{esc(r[c])}</td>')
-        body.append("<tr>" + "".join(tds) + "</tr>")
-
-    return (f'<table class="etf-table"><thead><tr>{"".join(head)}</tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table>')
+        top = (f'<div class="card-top"><div class="card-id">'
+               f'<span class="card-code">{esc(r["代码"])}</span>'
+               f'<span class="card-name">{esc(r["名称"])}</span></div>'
+               f'<span class="card-date">数据日期 {esc(r["数据日期"])}</span></div>')
+        metrics = "".join(
+            f'<div class="metric"><span class="k" title="{html.escape(k)}">'
+            f'{html.escape(k)}</span><span class="v">{fn(r)}</span></div>'
+            for k, fn in metric_defs)
+        tags = "".join(render_tag(r[c]) for c in LABEL_COLS)
+        cards.append(f'<div class="etf-card">{top}'
+                     f'<div class="card-metrics">{metrics}</div>'
+                     f'<div class="card-tags">{tags}</div></div>')
+    return f'<div class="cards">{"".join(cards)}</div>'
 
 
 # ---------------------------------------------------------------------------
@@ -404,7 +413,7 @@ st.markdown(
 if df.empty:
     st.markdown(f'<div class="empty">{EMPTY_HINT}</div>', unsafe_allow_html=True)
 else:
-    st.markdown(f'<div class="tbl-wrap">{build_table(df)}</div>', unsafe_allow_html=True)
+    st.markdown(build_cards(df), unsafe_allow_html=True)
 
 with st.expander("运行日志"):
     st.code("\n".join(get_logs(40)) or "（暂无）", language="text")
